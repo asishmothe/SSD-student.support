@@ -1,0 +1,74 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Student Support System</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <header>
+        <nav>
+            <h2>Student Support</h2>
+
+            <ul>
+    <li><a href="/">Home</a></li>
+    <li><a href="#services">Services</a></li>
+    <li><a href="#contact">Contact</a></li>
+    <li><a href="{{ url_for('register') }}">Register</a></li>
+</ul>
+        </nav>
+    </header>
+
+    <main>
+        <section class="hero">
+            <h1>Student Support Case Management System</h1>
+
+            <p>
+                A secure platform to help students access
+                university support services.
+            </p>
+
+            <a href="#services" class="button">
+                Explore Services
+            </a>
+        </section>
+
+        <section class="services" id="services">
+            <h2>Our Support Services</h2>
+
+            <div class="service-container">
+
+                <div class="service-card">
+                    <h3>Academic Support</h3>
+                    <p>Get help with your studies and academic concerns.</p>
+                </div>
+
+                <div class="service-card">
+                    <h3>Wellbeing Support</h3>
+                    <p>Access student wellbeing and personal support.</p>
+                </div>
+
+                <div class="service-card">
+                    <h3>IT Support</h3>
+                    <p>Get assistance with technical issues.</p>
+                </div>
+
+            </div>
+        </section>
+    </main>
+
+    <footer id="contact">
+        <p>Student Support Case Management System</p>
+        <p>University Student Support Services</p>
+    </footer>
+
+</body>
+</html>

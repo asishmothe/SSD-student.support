@@ -1,0 +1,79 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Student Dashboard</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <header>
+        <nav>
+            <h2>Student Support</h2>
+
+            <ul>
+                <li><a href="/">Home</a></li>
+
+                <li>
+                    <a href="{{ url_for('dashboard') }}">
+                        Dashboard
+                    </a>
+                </li>
+
+                <li>
+                    <form method="POST"
+                          action="{{ url_for('logout') }}">
+
+                        <input type="hidden"
+                               name="csrf_token"
+                               value="{{ csrf_token }}">
+
+                        <button class="logout-button"
+                                type="submit">
+                            Logout
+                        </button>
+
+                    </form>
+                </li>
+            </ul>
+        </nav>
+    </header>
+
+    <main class="dashboard-container">
+
+        <h1>Welcome, {{ user['full_name'] }}</h1>
+
+        <p>You have successfully logged in.</p>
+
+        <div class="dashboard-profile">
+
+            <h2>Student Profile</h2>
+
+            <p>Name: {{ user['full_name'] }}</p>
+
+            <p>Email: {{ user['email'] }}</p>
+
+            <p>Student ID: {{ user['student_id'] }}</p>
+
+            <p>Course: {{ user['course'] }}</p>
+
+            <p>Role: {{ user['role'] }}</p>
+
+        </div>
+
+    </main>
+
+    <footer>
+        <p>Student Support Case Management System</p>
+    </footer>
+
+</body>
+</html>

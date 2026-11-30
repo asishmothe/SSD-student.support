@@ -1,0 +1,127 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Student Registration</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <header>
+        <nav>
+            <h2>Student Support</h2>
+
+            <ul>
+                <li><a href="/">Home</a></li>
+                <li><a href="/register">Register</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main class="registration-container">
+
+        <div class="registration-form">
+
+            <h2>Student Registration</h2>
+
+            <p>Create your student support account.</p>
+
+            {% if error %}
+                <div class="error-message" role="alert">
+                    {{ error }}
+                </div>
+            {% endif %}
+
+            {% if success %}
+                <div class="success-message" role="status">
+                    {{ success }}
+                </div>
+            {% endif %}
+
+            <form method="POST"
+                  action="{{ url_for('register') }}">
+
+                <input type="hidden"
+                       name="csrf_token"
+                       value="{{ csrf_token }}">
+
+                <label for="full_name">Full Name</label>
+
+                <input type="text"
+                       id="full_name"
+                       name="full_name"
+                       maxlength="100"
+                       required>
+
+                <label for="student_id">Student ID</label>
+
+                <input type="text"
+                       id="student_id"
+                       name="student_id"
+                       maxlength="30"
+                       required>
+
+                <label for="email">Email Address</label>
+
+                <input type="email"
+                       id="email"
+                       name="email"
+                       maxlength="254"
+                       required>
+
+                <label for="course">Course</label>
+
+                <input type="text"
+                       id="course"
+                       name="course"
+                       maxlength="150"
+                       required>
+
+                <label for="password">Password</label>
+
+                <input type="password"
+                       id="password"
+                       name="password"
+                       minlength="12"
+                       maxlength="128"
+                       autocomplete="new-password"
+                       required>
+
+                <small>Use at least 12 characters.</small>
+
+                <label for="confirm_password">
+                    Confirm Password
+                </label>
+
+                <input type="password"
+                       id="confirm_password"
+                       name="confirm_password"
+                       maxlength="128"
+                       autocomplete="new-password"
+                       required>
+
+                <button type="submit"
+                        class="register-button">
+                    Register
+                </button>
+
+            </form>
+
+        </div>
+
+    </main>
+
+    <footer>
+        <p>Student Support Case Management System</p>
+    </footer>
+
+</body>
+
+</html>
