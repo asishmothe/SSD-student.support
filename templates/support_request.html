@@ -1,0 +1,99 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>New Support Request</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <header>
+        <nav>
+            <h2>Student Support</h2>
+
+            <ul>
+                <li><a href="/">Home</a></li>
+                <li><a href="/dashboard">Dashboard</a></li>
+            </ul>
+        </nav>
+    </header>
+
+    <main class="registration-container">
+
+        <div class="registration-form">
+
+            <h2>New Support Request</h2>
+
+            <p>Please describe the support you need.</p>
+
+            {% if error %}
+                <div class="error-message" role="alert">
+                    {{ error }}
+                </div>
+            {% endif %}
+
+            <form method="POST">
+
+                <input type="hidden"
+                       name="csrf_token"
+                       value="{{ csrf_token }}">
+
+                <label for="category">
+                    Support Category
+                </label>
+
+                <select id="category"
+                        name="category"
+                        required>
+
+                    <option value="">Select a category</option>
+                    <option value="Academic">Academic</option>
+                    <option value="Financial">Financial</option>
+                    <option value="Wellbeing">Wellbeing</option>
+                    <option value="Disability">Disability</option>
+                    <option value="Accommodation">Accommodation</option>
+                    <option value="Other">Other</option>
+
+                </select>
+
+                <label for="description">
+                    Description
+                </label>
+
+                <textarea id="description"
+                          name="description"
+                          rows="6"
+                          maxlength="2000"
+                          placeholder="Describe your problem"
+                          required></textarea>
+
+                <button type="submit"
+                        class="register-button">
+                    Submit Request
+                </button>
+
+            </form>
+
+            <p class="login-link">
+                <a href="/dashboard">
+                    Back to Dashboard
+                </a>
+            </p>
+
+        </div>
+
+    </main>
+
+    <footer>
+        <p>Student Support Case Management System</p>
+    </footer>
+
+</body>
+</html>

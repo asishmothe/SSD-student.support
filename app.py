@@ -303,6 +303,7 @@ def login():
     )
 
 
+
 # Student dashboard
 
 @app.route("/dashboard")
@@ -314,6 +315,7 @@ def dashboard():
     conn = get_db_connection()
 
     try:
+
         user = conn.execute(
             """
             SELECT users.user_id,
@@ -330,23 +332,42 @@ def dashboard():
             (session["user_id"],)
         ).fetchone()
 
+        if user is None:
+            session.clear()
+            return redirect(url_for("login"))
+
+        if user["role"] != "student":
+            abort(403)
+
+        if user["student_id"] is None:
+            abort(403)
+
+        # Retrieve student's own support requests
+
+        support_requests = conn.execute(
+            """
+            SELECT request_id,
+                   category,
+                   description,
+                   status,
+                   submission_date,
+                   last_updated
+            FROM support_requests
+            WHERE student_id = ?
+            AND archived_at IS NULL
+            ORDER BY request_id DESC
+            """,
+            (user["student_id"],)
+        ).fetchall()
+
     finally:
         conn.close()
-
-    if user is None:
-        session.clear()
-        return redirect(url_for("login"))
-
-    if user["role"] != "student":
-        abort(403)
-
-    if user["student_id"] is None:
-        abort(403)
 
     response = app.make_response(
         render_template(
             "dashboard.html",
             user=user,
+            support_requests=support_requests,
             csrf_token=session["csrf_token"]
         )
     )
@@ -401,6 +422,141 @@ def logout():
 
     return redirect(url_for("login"))
 
+
+# Step 6.6: Submit support requests
+
+@app.route("/support-request", methods=["GET", "POST"])
+def support_request():
+
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    error = None
+
+    allowed_categories = [
+        "Academic",
+        "Financial",
+        "Wellbeing",
+        "Disability",
+        "Accommodation",
+        "Other"
+    ]
+
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_hex(32)
+
+    conn = get_db_connection()
+
+    try:
+
+        student = conn.execute(
+            """
+            SELECT students.student_id
+            FROM students
+            JOIN users
+            ON students.user_id = users.user_id
+            WHERE users.user_id = ?
+            AND users.role = 'student'
+            """,
+            (session["user_id"],)
+        ).fetchone()
+
+        if student is None:
+            abort(403)
+
+        if request.method == "POST":
+
+            submitted_token = request.form.get(
+                "csrf_token", ""
+            )
+
+            if not secrets.compare_digest(
+                submitted_token.encode("utf-8"),
+                session["csrf_token"].encode("utf-8")
+            ):
+                abort(400)
+
+            category = request.form.get(
+                "category", ""
+            ).strip()
+
+            description = request.form.get(
+                "description", ""
+            ).strip()
+
+            if category not in allowed_categories:
+
+                error = "Please select a valid category."
+
+            elif not 1 <= len(description) <= 2000:
+
+                error = (
+                    "Description must contain "
+                    "1 to 2000 characters."
+                )
+
+            else:
+
+                cursor = conn.execute(
+                    """
+                    INSERT INTO support_requests
+                    (student_id, category, description, status)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    (
+                        student["student_id"],
+                        category,
+                        description,
+                        "New"
+                    )
+                )
+
+                request_id = cursor.lastrowid
+
+                conn.execute(
+                    """
+                    INSERT INTO audit_logs
+                    (user_id, action, request_id)
+                    VALUES (?, ?, ?)
+                    """,
+                    (
+                        session["user_id"],
+                        "Support request submitted",
+                        request_id
+                    )
+                )
+
+                conn.commit()
+
+                session["csrf_token"] = secrets.token_hex(32)
+
+                return redirect(url_for("dashboard"))
+
+    except sqlite3.Error:
+
+        conn.rollback()
+
+        app.logger.exception(
+            "Support request submission failed"
+        )
+
+        error = "Unable to submit request. Please try again."
+
+    finally:
+
+        conn.close()
+
+    response = app.make_response(
+        render_template(
+            "support_request.html",
+            error=error,
+            csrf_token=session["csrf_token"]
+        )
+    )
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return response
 
 # Start Flask application
 

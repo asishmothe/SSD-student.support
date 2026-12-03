@@ -52,6 +52,13 @@
         <h1>Welcome, {{ user['full_name'] }}</h1>
 
         <p>You have successfully logged in.</p>
+            <div class="dashboard-actions">
+    <a href="{{ url_for('support_request') }}"
+       class="new-request-button">
+        + New Support Request
+    </a>
+</div>
+        
 
         <div class="dashboard-profile">
 
@@ -68,6 +75,60 @@
             <p>Role: {{ user['role'] }}</p>
 
         </div>
+
+<!-- Student support requests -->
+
+<div class="requests-container">
+
+    <h2>My Support Requests</h2>
+
+    {% if support_requests %}
+
+        <div class="table-wrapper">
+
+            <table class="requests-table">
+
+                <thead>
+                    <tr>
+                        <th>Request ID</th>
+                        <th>Category</th>
+                        <th>Description</th>
+                        <th>Status</th>
+                        <th>Submitted Date</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for item in support_requests %}
+
+                    <tr>
+                        <td>{{ item['request_id'] }}</td>
+                        <td>{{ item['category'] }}</td>
+                        <td>{{ item['description'] }}</td>
+                        <td>
+    <span class="status-badge status-{{ item['status'] | lower | replace(' ', '-') }}">
+        {{ item['status'] }}
+    </span>
+</td>
+                        <td>{{ item['submission_date'] }}</td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    {% else %}
+
+        <p>You have not submitted any support requests.</p>
+
+    {% endif %}
+
+</div>
 
     </main>
 
