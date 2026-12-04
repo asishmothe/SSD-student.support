@@ -599,3 +599,19 @@ footer {
 .internal-note hr {
     margin: 10px 0;
 }
+
+/* Administrator case archive button */
+.archive-button {
+    background-color: #b91c1c;
+    color: white;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 5px;
+    cursor: pointer;
+    margin-top: 8px;
+    font-weight: bold;
+}
+
+.archive-button:hover {
+    background-color: #991b1b;
+}

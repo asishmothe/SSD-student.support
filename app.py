@@ -1164,6 +1164,104 @@ def add_case_note(request_id):
         conn.close()
 
 
+# Secure administrator case archiving
+@app.route("/archive-request", methods=["POST"])
+def archive_request():
+
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    conn = get_db_connection()
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        # Verify administrator permissions.
+        user = conn.execute(
+            "SELECT user_id, role FROM users WHERE user_id = ?",
+            (session["user_id"],)
+        ).fetchone()
+
+        if user is None:
+            session.clear()
+            return redirect(url_for("login"))
+
+        if user["role"] != "admin":
+            abort(403)
+
+        # Validate the CSRF security token.
+        submitted_token = request.form.get("csrf_token", "")
+        expected_token = session.get("csrf_token", "")
+
+        if not expected_token or not secrets.compare_digest(
+            submitted_token.encode("utf-8"),
+            expected_token.encode("utf-8")
+        ):
+            abort(400)
+
+        # Validate the request identifier.
+        try:
+            request_id = int(request.form.get("request_id", ""))
+        except (ValueError, TypeError):
+            abort(400)
+
+        if not 1 <= request_id <= 9223372036854775807:
+            abort(400)
+
+        # Only closed and non-archived cases may be archived.
+        case = conn.execute(
+            """
+            SELECT request_id, status
+            FROM support_requests
+            WHERE request_id = ?
+            AND archived_at IS NULL
+            """,
+            (request_id,)
+        ).fetchone()
+
+        if case is None:
+            abort(404)
+
+        if case["status"] != "Closed":
+            return "Only closed requests can be archived.", 400
+
+        # Soft deletion preserves historical case records.
+        conn.execute(
+            """
+            UPDATE support_requests
+            SET archived_at = CURRENT_TIMESTAMP,
+                last_updated = CURRENT_TIMESTAMP
+            WHERE request_id = ?
+            """,
+            (request_id,)
+        )
+
+        # Record the administrative action.
+        conn.execute(
+            """
+            INSERT INTO audit_logs
+                (user_id, action, request_id)
+            VALUES (?, ?, ?)
+            """,
+            (
+                user["user_id"],
+                "Support request archived",
+                request_id
+            )
+        )
+
+        conn.commit()
+
+        return redirect(url_for("admin_dashboard"))
+
+    except sqlite3.Error:
+        conn.rollback()
+        app.logger.exception("Case archiving failed")
+        return "Unable to archive support request.", 500
+
+    finally:
+        conn.close()
+
 
 
 if __name__ == "__main__":

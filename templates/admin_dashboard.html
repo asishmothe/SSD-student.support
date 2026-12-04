@@ -157,6 +157,25 @@
 
     </form>
 
+{% elif item['status'] == 'Closed' %}
+    <form method="POST"
+          action="{{ url_for('archive_request') }}"
+          onsubmit="return confirm('Are you sure you want to archive this case?');">
+
+        <input type="hidden"
+               name="csrf_token"
+               value="{{ csrf_token }}">
+
+        <input type="hidden"
+               name="request_id"
+               value="{{ item['request_id'] }}">
+
+        <button type="submit" class="archive-button">
+            Archive Case
+        </button>
+
+    </form>
+
     {% else %}
 
         Not available
