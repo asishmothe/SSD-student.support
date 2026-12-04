@@ -255,7 +255,7 @@ def login():
                 if (
                     user
                     and valid_password
-                    and user["role"] == "student"
+                    and user["role"] in ("student", "staff")
                 ):
 
                     conn.execute(
@@ -266,7 +266,7 @@ def login():
                         """,
                         (
                             user["user_id"],
-                            "Student login successful"
+                            f"{user['role'].capitalize()} login successful"
                         )
                     )
 
@@ -280,7 +280,14 @@ def login():
 
                     session.permanent = True
 
-                    return redirect(url_for("dashboard"))
+                    if user["role"] == "staff":
+                        return redirect(
+                            url_for("staff_dashboard")
+                        )
+
+                    return redirect(
+                        url_for("dashboard")
+                    )
 
                 else:
                     error = "Invalid email or password."
@@ -559,6 +566,69 @@ def support_request():
     return response
 
 # Start Flask application
+
+@app.route("/staff-dashboard")
+def staff_dashboard():
+
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    conn = get_db_connection()
+
+    try:
+
+        user = conn.execute(
+            """
+            SELECT user_id, full_name, email, role
+            FROM users
+            WHERE user_id = ?
+            """,
+            (session["user_id"],)
+        ).fetchone()
+
+        if user is None:
+            session.clear()
+            return redirect(url_for("login"))
+
+        if user["role"] != "staff":
+            abort(403)
+
+        support_requests = conn.execute(
+            """
+            SELECT
+                sr.request_id,
+                sr.student_id,
+                u.full_name AS student_name,
+                sr.category,
+                sr.description,
+                sr.status,
+                sr.submission_date,
+                sr.assigned_staff_id
+            FROM support_requests AS sr
+            JOIN students AS s
+                ON sr.student_id = s.student_id
+            JOIN users AS u
+                ON s.user_id = u.user_id
+            WHERE sr.archived_at IS NULL
+                AND sr.assigned_staff_id = ?
+            ORDER BY sr.submission_date DESC
+            """,
+            (user["user_id"],)
+        ).fetchall()
+
+        if "csrf_token" not in session:
+            session["csrf_token"] = secrets.token_hex(32)
+
+        return render_template(
+            "staff_dashboard.html",
+            user=user,
+            support_requests=support_requests,
+            csrf_token=session["csrf_token"]
+        )
+
+    finally:
+        conn.close()
+
 
 if __name__ == "__main__":
     init_db()

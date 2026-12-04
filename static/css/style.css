@@ -370,3 +370,67 @@ footer {
 .requests-table td:nth-child(2) {
     white-space: nowrap;
 }
+
+/* Step 7: Staff Dashboard Design */
+
+.staff-requests {
+    background-color: #ffffff;
+    padding: 25px;
+    margin-top: 25px;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.staff-requests h2 {
+    color: #16324f;
+    margin-bottom: 20px;
+}
+
+.table-responsive {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.staff-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.staff-table th {
+    background-color: #16324f;
+    color: white;
+    padding: 14px;
+    text-align: left;
+}
+
+.staff-table td {
+    padding: 12px;
+    border-bottom: 1px solid #dddddd;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.staff-table tr:nth-child(even) {
+    background-color: #f4f6f9;
+}
+
+.staff-table tbody tr:hover {
+    background-color: #e8eef5;
+}
+
+.staff-table td:nth-child(4) {
+    min-width: 200px;
+    max-width: 400px;
+    white-space: pre-wrap;
+}
+
+@media (max-width: 768px) {
+    .staff-requests {
+        padding: 15px;
+    }
+
+    .staff-table {
+        min-width: 750px;
+    }
+}
