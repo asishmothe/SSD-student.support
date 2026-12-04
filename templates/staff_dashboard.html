@@ -83,6 +83,7 @@
                             <th>Description</th>
                             <th>Status</th>
                             <th>Submitted Date</th>
+                            <th>Action</th>
                         </tr>
                     </thead>
 
@@ -97,6 +98,12 @@
                             <td>{{ item['description'] }}</td>
                             <td>{{ item['status'] }}</td>
                             <td>{{ item['submission_date'] }}</td>
+                            <td>
+    <a href="{{ url_for('case_details', request_id=item['request_id']) }}"
+       class="view-case-button">
+        View Case
+    </a>
+</td>
                         </tr>
 
                         {% endfor %}

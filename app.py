@@ -4,7 +4,6 @@ import re
 import secrets
 import sqlite3
 from datetime import timedelta
-from urllib import response
 from flask import (
     Flask,
     render_template,
@@ -626,14 +625,7 @@ def staff_dashboard():
         if "csrf_token" not in session:
             session["csrf_token"] = secrets.token_hex(32)
 
-        response = app.make_response(
-    render_template(
-        "staff_dashboard.html",
-        user=user,
-        support_requests=support_requests,
-        csrf_token=session["csrf_token"]
-    )
-)
+        
 
         response = app.make_response(
             render_template(
@@ -851,6 +843,322 @@ def assign_request():
         app.logger.exception("Staff assignment failed")
 
         return "Unable to assign request.", 500
+
+    finally:
+        conn.close()
+
+
+
+# Step 9.3: Secure support request details
+
+@app.route("/staff/case/<int:request_id>")
+def case_details(request_id):
+
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    conn = get_db_connection()
+
+    try:
+
+        user = conn.execute(
+            """
+            SELECT user_id, full_name, role
+            FROM users
+            WHERE user_id = ?
+            """,
+            (session["user_id"],)
+        ).fetchone()
+
+        if user is None:
+            session.clear()
+            return redirect(url_for("login"))
+
+        if user["role"] != "staff":
+            abort(403)
+
+        case = conn.execute(
+            """
+            SELECT
+                sr.request_id,
+                sr.student_id,
+                u.full_name AS student_name,
+                sr.category,
+                sr.description,
+                sr.status,
+                sr.submission_date,
+                sr.last_updated,
+                sr.assigned_staff_id
+            FROM support_requests AS sr
+            JOIN students AS s
+                ON sr.student_id = s.student_id
+            JOIN users AS u
+                ON s.user_id = u.user_id
+            WHERE sr.request_id = ?
+                AND sr.assigned_staff_id = ?
+                AND sr.archived_at IS NULL
+            """,
+            (request_id, user["user_id"])
+        ).fetchone()
+
+        if case is None:
+            abort(404)
+
+        # Retrieve internal staff notes
+        notes = conn.execute(
+            """
+            SELECT
+                sn.note_id,
+                sn.note,
+                sn.created_at,
+                u.full_name AS staff_name
+            FROM staff_notes AS sn
+            JOIN users AS u
+                ON sn.staff_id = u.user_id
+            WHERE sn.request_id = ?
+            ORDER BY sn.note_id DESC
+            """,
+            (request_id,)
+        ).fetchall()
+
+
+        if "csrf_token" not in session:
+            session["csrf_token"] = secrets.token_hex(32)
+
+        response = app.make_response(
+            render_template(
+                "case_details.html",
+                user=user,
+                case=case,
+                notes=notes,
+                csrf_token=session["csrf_token"]
+            )
+        )
+
+        response.headers["Cache-Control"] = "no-store"
+
+        return response
+
+    finally:
+        conn.close()
+
+
+
+# Step 9.4: Secure support request status update
+
+@app.route("/staff/case/<int:request_id>/status", methods=["POST"])
+def update_case_status(request_id):
+
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    conn = get_db_connection()
+
+    try:
+
+        conn.execute("BEGIN IMMEDIATE")
+
+        user = conn.execute(
+            """
+            SELECT user_id, role
+            FROM users
+            WHERE user_id = ?
+            """,
+            (session["user_id"],)
+        ).fetchone()
+
+        if user is None:
+            session.clear()
+            return redirect(url_for("login"))
+
+        if user["role"] != "staff":
+            abort(403)
+
+        # Validate CSRF token
+        submitted_token = request.form.get("csrf_token", "")
+        expected_token = session.get("csrf_token", "")
+
+        if not expected_token or not secrets.compare_digest(
+            submitted_token.encode("utf-8"),
+            expected_token.encode("utf-8")
+        ):
+            abort(400)
+
+        # Validate submitted status
+        new_status = request.form.get("status", "").strip()
+
+        allowed_statuses = [
+            "New",
+            "In Progress",
+            "Awaiting Student",
+            "Closed"
+        ]
+
+        if new_status not in allowed_statuses:
+            abort(400)
+
+        # Verify case ownership
+        case = conn.execute(
+            """
+            SELECT request_id, status
+            FROM support_requests
+            WHERE request_id = ?
+                AND assigned_staff_id = ?
+                AND archived_at IS NULL
+            """,
+            (request_id, user["user_id"])
+        ).fetchone()
+
+        if case is None:
+            abort(404)
+
+        old_status = case["status"]
+
+        if old_status == new_status:
+            return redirect(
+                url_for("case_details", request_id=request_id)
+            )
+
+        # Update request status
+        conn.execute(
+            """
+            UPDATE support_requests
+            SET status = ?,
+                last_updated = CURRENT_TIMESTAMP
+            WHERE request_id = ?
+                AND assigned_staff_id = ?
+                AND archived_at IS NULL
+            """,
+            (new_status, request_id, user["user_id"])
+        )
+
+        # Record status change in audit logs
+        conn.execute(
+            """
+            INSERT INTO audit_logs
+            (user_id, action, request_id)
+            VALUES (?, ?, ?)
+            """,
+            (
+                user["user_id"],
+                f"Status changed from {old_status} to {new_status}",
+                request_id
+            )
+        )
+
+        conn.commit()
+
+        return redirect(
+            url_for("case_details", request_id=request_id)
+        )
+
+    except sqlite3.Error:
+
+        conn.rollback()
+
+        app.logger.exception("Status update failed")
+
+        return "Unable to update request status.", 500
+
+    finally:
+        conn.close()
+
+
+
+# Step 9.5: Internal staff notes
+
+@app.route("/staff/case/<int:request_id>/note", methods=["POST"])
+def add_case_note(request_id):
+
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    conn = get_db_connection()
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        user = conn.execute(
+            "SELECT user_id, role FROM users WHERE user_id = ?",
+            (session["user_id"],)
+        ).fetchone()
+
+        if user is None:
+            session.clear()
+            return redirect(url_for("login"))
+
+        if user["role"] != "staff":
+            abort(403)
+
+        submitted_token = request.form.get("csrf_token", "")
+        expected_token = session.get("csrf_token", "")
+
+        if not expected_token or not secrets.compare_digest(
+            submitted_token.encode("utf-8"),
+            expected_token.encode("utf-8")
+        ):
+            abort(400)
+
+        case = conn.execute(
+            """
+            SELECT request_id
+            FROM support_requests
+            WHERE request_id = ?
+                AND assigned_staff_id = ?
+                AND archived_at IS NULL
+            """,
+            (request_id, user["user_id"])
+        ).fetchone()
+
+        if case is None:
+            abort(404)
+
+        note = request.form.get("note", "").strip()
+
+        if not 1 <= len(note) <= 2000:
+            return "Note must contain 1 to 2000 characters.", 400
+
+        conn.execute(
+            """
+            INSERT INTO staff_notes
+            (request_id, staff_id, note)
+            VALUES (?, ?, ?)
+            """,
+            (request_id, user["user_id"], note)
+        )
+
+        conn.execute(
+            """
+            UPDATE support_requests
+            SET last_updated = CURRENT_TIMESTAMP
+            WHERE request_id = ?
+            """,
+            (request_id,)
+        )
+
+        conn.execute(
+            """
+            INSERT INTO audit_logs
+            (user_id, action, request_id)
+            VALUES (?, ?, ?)
+            """,
+            (
+                user["user_id"],
+                "Internal staff note added",
+                request_id
+            )
+        )
+
+        conn.commit()
+
+        return redirect(
+            url_for("case_details", request_id=request_id)
+        )
+
+    except sqlite3.Error:
+        conn.rollback()
+        app.logger.exception("Staff note creation failed")
+        return "Unable to save staff note.", 500
 
     finally:
         conn.close()

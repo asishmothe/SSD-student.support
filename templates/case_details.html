@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Support Request Details</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <header>
+        <nav>
+            <h2>Student Support | Case Management</h2>
+
+            <ul>
+                <li>
+                    <a href="{{ url_for('staff_dashboard') }}">
+                        Dashboard
+                    </a>
+                </li>
+
+                <li>
+                    <form method="POST"
+                          action="{{ url_for('logout') }}">
+
+                        <input type="hidden"
+                               name="csrf_token"
+                               value="{{ csrf_token }}">
+
+                        <button class="logout-button"
+                                type="submit">
+                            Logout
+                        </button>
+
+                    </form>
+                </li>
+            </ul>
+        </nav>
+    </header>
+
+    <main class="dashboard-container">
+
+        <h1>Support Request Details</h1>
+
+        <div class="dashboard-profile">
+
+            <h2>Request #{{ case['request_id'] }}</h2>
+
+            <p><strong>Student:</strong>
+                {{ case['student_name'] }}
+            </p>
+
+            <p><strong>Category:</strong>
+                {{ case['category'] }}
+            </p>
+
+            <p><strong>Status:</strong>
+                {{ case['status'] }}
+            </p>
+
+            <p><strong>Submitted Date:</strong>
+                {{ case['submission_date'] }}
+            </p>
+
+            <p><strong>Last Updated:</strong>
+                {{ case['last_updated'] }}
+            </p>
+
+            <h3>Description</h3>
+
+            <p>{{ case['description'] }}</p>
+
+        </div>
+
+        <section class="dashboard-profile">
+
+            <h2>Update Request Status</h2>
+
+            <form method="POST"
+                  action="{{ url_for('update_case_status', request_id=case['request_id']) }}"
+                  class="status-update-form">
+
+                <input type="hidden"
+                       name="csrf_token"
+                       value="{{ csrf_token }}">
+
+                <label for="status">Select Status:</label>
+
+                <select name="status" id="status" required>
+
+                    {% for status in ['New', 'In Progress', 'Awaiting Student', 'Closed'] %}
+
+                        <option value="{{ status }}"
+                            {% if case['status'] == status %}selected{% endif %}>
+                            {{ status }}
+                        </option>
+
+                    {% endfor %}
+
+                </select>
+
+                <button type="submit" class="assign-button">
+                    Update Status
+                </button>
+
+            </form>
+
+        </section>
+
+        <section class="dashboard-profile staff-notes">
+
+            <h2>Internal Staff Notes</h2>
+
+            <p>
+                Confidential: These notes are not visible to students.
+            </p>
+
+            <form method="POST"
+                  action="{{ url_for('add_case_note', request_id=case['request_id']) }}"
+                  class="note-form">
+
+                <input type="hidden"
+                       name="csrf_token"
+                       value="{{ csrf_token }}">
+
+                <label for="note">Add Internal Note:</label>
+
+                <textarea id="note"
+                          name="note"
+                          rows="5"
+                          maxlength="2000"
+                          placeholder="Enter an internal case note..."
+                          required></textarea>
+
+                <button type="submit" class="assign-button">
+                    Save Note
+                </button>
+
+            </form>
+
+            <hr>
+
+            <h3>Previous Notes</h3>
+
+            {% if notes %}
+
+                {% for item in notes %}
+
+                    <div class="internal-note">
+
+                        <p>
+                            <strong>{{ item['staff_name'] }}</strong>
+                        </p>
+
+                        <p>{{ item['created_at'] }}</p>
+
+                        <p>{{ item['note'] }}</p>
+
+                        <hr>
+
+                    </div>
+
+                {% endfor %}
+
+            {% else %}
+
+                <p>No internal notes have been added yet.</p>
+
+            {% endif %}
+
+        </section>
+
+        <a href="{{ url_for('staff_dashboard') }}">
+            Back to Staff Dashboard
+        </a>
+
+    </main>
+
+    <footer>
+        <p>Student Support Case Management System</p>
+    </footer>
+
+</body>
+</html>

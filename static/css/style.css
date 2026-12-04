@@ -513,3 +513,89 @@ footer {
         min-width: 150px;
     }
 }
+
+/* Step 9: Staff Case Management */
+
+.view-case-button {
+    display: inline-block;
+    background-color: #16324f;
+    color: white;
+    padding: 8px 15px;
+    border-radius: 5px;
+    text-decoration: none;
+}
+
+.view-case-button:hover {
+    background-color: #245780;
+}
+
+/* Status update and internal notes forms */
+
+.status-update-form,
+.note-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 15px;
+}
+
+.status-update-form label,
+.note-form label {
+    font-weight: bold;
+    color: #16324f;
+}
+
+.status-update-form select,
+.note-form textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 15px;
+    font-family: inherit;
+    background-color: white;
+}
+
+.note-form textarea {
+    min-height: 120px;
+    resize: vertical;
+}
+
+.note-form textarea:focus,
+.status-update-form select:focus {
+    outline: 2px solid #245780;
+    outline-offset: 2px;
+}
+
+.staff-notes {
+    margin-bottom: 25px;
+}
+
+.staff-notes hr {
+    border: none;
+    border-top: 1px solid #dddddd;
+    margin: 20px 0;
+}
+
+
+.internal-note {
+    background-color: #f4f6f9;
+    padding: 15px;
+    margin-top: 15px;
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.internal-note p {
+    margin: 5px 0;
+    line-height: 1.5;
+}
+
+.internal-note p:last-of-type {
+    white-space: pre-wrap;
+}
+
+.internal-note hr {
+    margin: 10px 0;
+}
