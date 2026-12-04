@@ -1,0 +1,216 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Admin Dashboard</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <header>
+        <nav>
+            <h2>Student Support | Admin</h2>
+
+            <ul>
+                <li><a href="/">Home</a></li>
+
+                <li>
+                    <a href="{{ url_for('admin_dashboard') }}">
+                        Dashboard
+                    </a>
+                </li>
+
+                <li>
+                    <form method="POST"
+                          action="{{ url_for('logout') }}">
+
+                        <input type="hidden"
+                               name="csrf_token"
+                               value="{{ csrf_token }}">
+
+                        <button class="logout-button"
+                                type="submit">
+                            Logout
+                        </button>
+
+                    </form>
+                </li>
+            </ul>
+        </nav>
+    </header>
+
+    <main class="dashboard-container">
+
+        <h1>Welcome, {{ user['full_name'] }}</h1>
+
+        <p>Administrator Dashboard</p>
+
+        <div class="dashboard-profile">
+
+            <h2>Administrator Profile</h2>
+
+            <p>Name: {{ user['full_name'] }}</p>
+            <p>Email: {{ user['email'] }}</p>
+            <p>Role: {{ user['role'] }}</p>
+
+        </div>
+
+        <section class="admin-summary">
+
+            <h2>System Overview</h2>
+
+            <p>Total active support requests:
+                {{ support_requests | length }}
+            </p>
+
+            <p>Available staff members:
+                {{ staff_members | length }}
+            </p>
+
+        </section>
+
+        <section class="staff-requests">
+
+            <h2>All Support Requests</h2>
+
+            {% if support_requests %}
+
+            <div class="table-responsive">
+
+                <table class="staff-table">
+
+                    <thead>
+                        <tr>
+                            <th>Request ID</th>
+                            <th>Student Name</th>
+                            <th>Category</th>
+                            <th>Description</th>
+                            <th>Status</th>
+                            <th>Submitted Date</th>
+                            <th>Assigned Staff</th>
+                            <th>Assign Request</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for item in support_requests %}
+
+                        <tr>
+                            <td>{{ item['request_id'] }}</td>
+                            <td>{{ item['student_name'] }}</td>
+                            <td>{{ item['category'] }}</td>
+                            <td>{{ item['description'] }}</td>
+                            <td>{{ item['status'] }}</td>
+                            <td>{{ item['submission_date'] }}</td>
+
+                            
+<td>
+    {{ item['staff_name'] or 'Unassigned' }}
+</td>
+
+<td>
+    {% if item['status'] != 'Closed' and staff_members %}
+
+    <form method="POST"
+          action="{{ url_for('assign_request') }}"
+          class="assignment-form">
+
+        <input type="hidden"
+               name="csrf_token"
+               value="{{ csrf_token }}">
+
+        <input type="hidden"
+               name="request_id"
+               value="{{ item['request_id'] }}">
+
+        <select name="staff_id" required>
+
+            <option value="">Select Staff</option>
+
+            {% for staff in staff_members %}
+
+            <option value="{{ staff['user_id'] }}"
+                {% if item['assigned_staff_id'] == staff['user_id'] %}
+                    selected
+                {% endif %}>
+
+                {{ staff['full_name'] }}
+
+            </option>
+
+            {% endfor %}
+
+        </select>
+
+        <button type="submit" class="assign-button">
+            Assign
+        </button>
+
+    </form>
+
+    {% else %}
+
+        Not available
+
+    {% endif %}
+</td>
+
+                        </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            {% else %}
+
+                <p>No support requests available.</p>
+
+            {% endif %}
+
+        </section>
+
+        <section class="staff-requests">
+
+            <h2>Available Staff Members</h2>
+
+            {% if staff_members %}
+
+                <ul>
+                    {% for staff in staff_members %}
+
+                    <li>
+                        {{ staff['full_name'] }}
+                    </li>
+
+                    {% endfor %}
+                </ul>
+
+            {% else %}
+
+                <p>No staff members available.</p>
+
+            {% endif %}
+
+        </section>
+
+    </main>
+
+    <footer>
+        <p>Student Support Case Management System</p>
+    </footer>
+
+</body>
+</html>

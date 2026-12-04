@@ -434,3 +434,82 @@ footer {
         min-width: 750px;
     }
 }
+
+/* Step 8.7: Administrator Dashboard */
+
+.admin-summary {
+    background-color: #ffffff;
+    padding: 25px;
+    margin: 25px 0;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.admin-summary h2 {
+    color: #16324f;
+    margin-bottom: 15px;
+}
+
+.admin-summary p {
+    font-size: 16px;
+    margin: 10px 0;
+}
+
+/* Staff assignment form */
+
+.assignment-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 180px;
+}
+
+.assignment-form select {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background-color: #ffffff;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.assignment-form select:focus {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}
+
+/* Assign button */
+
+.assign-button {
+    background-color: #16324f;
+    color: #ffffff;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.assign-button:hover {
+    background-color: #2563eb;
+}
+
+.assign-button:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 3px;
+}
+
+/* Responsive administrator dashboard */
+
+@media (max-width: 768px) {
+    .admin-summary {
+        padding: 15px;
+    }
+
+    .assignment-form {
+        min-width: 150px;
+    }
+}

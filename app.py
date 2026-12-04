@@ -4,6 +4,7 @@ import re
 import secrets
 import sqlite3
 from datetime import timedelta
+from urllib import response
 from flask import (
     Flask,
     render_template,
@@ -197,6 +198,7 @@ DUMMY_HASH = generate_password_hash(
 
 # Student login
 
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
 
@@ -255,7 +257,7 @@ def login():
                 if (
                     user
                     and valid_password
-                    and user["role"] in ("student", "staff")
+                    and user["role"] in ("student", "staff", "admin")
                 ):
 
                     conn.execute(
@@ -279,6 +281,11 @@ def login():
                     session["csrf_token"] = secrets.token_hex(32)
 
                     session.permanent = True
+
+                    if user["role"] == "admin":
+                        return redirect(
+                            url_for("admin_dashboard")
+                        )
 
                     if user["role"] == "staff":
                         return redirect(
@@ -619,15 +626,236 @@ def staff_dashboard():
         if "csrf_token" not in session:
             session["csrf_token"] = secrets.token_hex(32)
 
-        return render_template(
-            "staff_dashboard.html",
-            user=user,
-            support_requests=support_requests,
-            csrf_token=session["csrf_token"]
+        response = app.make_response(
+    render_template(
+        "staff_dashboard.html",
+        user=user,
+        support_requests=support_requests,
+        csrf_token=session["csrf_token"]
+    )
+)
+
+        response = app.make_response(
+            render_template(
+                "staff_dashboard.html",
+                user=user,
+                support_requests=support_requests,
+                csrf_token=session["csrf_token"]
+            )
         )
+
+        response.headers["Cache-Control"] = "no-store"
+
+        return response
 
     finally:
         conn.close()
+# Step 8.4: Protected administrator dashboard
+
+@app.route("/admin-dashboard")
+def admin_dashboard():
+
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    conn = get_db_connection()
+
+    try:
+
+        user = conn.execute(
+            """
+            SELECT user_id, full_name, email, role
+            FROM users
+            WHERE user_id = ?
+            """,
+            (session["user_id"],)
+        ).fetchone()
+
+        if user is None:
+            session.clear()
+            return redirect(url_for("login"))
+
+        if user["role"] != "admin":
+            abort(403)
+
+        support_requests = conn.execute(
+            """
+            SELECT
+                sr.request_id,
+                sr.student_id,
+                u.full_name AS student_name,
+                sr.category,
+                sr.description,
+                sr.status,
+                sr.submission_date,
+                sr.assigned_staff_id,
+                staff.full_name AS staff_name
+            FROM support_requests AS sr
+            JOIN students AS s
+                ON sr.student_id = s.student_id
+            JOIN users AS u
+                ON s.user_id = u.user_id
+            LEFT JOIN users AS staff
+                ON sr.assigned_staff_id = staff.user_id
+            WHERE sr.archived_at IS NULL
+            ORDER BY sr.request_id DESC
+            """
+        ).fetchall()
+
+        staff_members = conn.execute(
+            """
+            SELECT user_id, full_name
+            FROM users
+            WHERE role = ?
+            ORDER BY full_name
+            """,
+            ("staff",)
+        ).fetchall()
+
+        if "csrf_token" not in session:
+            session["csrf_token"] = secrets.token_hex(32)
+
+        response = app.make_response(
+            render_template(
+                "admin_dashboard.html",
+                user=user,
+                support_requests=support_requests,
+                staff_members=staff_members,
+                csrf_token=session["csrf_token"]
+            )
+        )
+
+        response.headers["Cache-Control"] = "no-store"
+
+        return response
+
+    finally:
+        conn.close()
+
+
+
+# Step 8.6: Assign support requests to staff
+
+@app.route("/assign-request", methods=["POST"])
+def assign_request():
+
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    conn = get_db_connection()
+
+    try:
+
+        admin = conn.execute(
+            """
+            SELECT user_id, role
+            FROM users
+            WHERE user_id = ?
+            """,
+            (session["user_id"],)
+        ).fetchone()
+
+        if admin is None:
+            session.clear()
+            return redirect(url_for("login"))
+
+        if admin["role"] != "admin":
+            abort(403)
+
+        # Validate CSRF token
+        submitted_token = request.form.get("csrf_token", "")
+        expected_token = session.get("csrf_token", "")
+
+        if not expected_token or not secrets.compare_digest(
+            submitted_token.encode("utf-8"),
+            expected_token.encode("utf-8")
+        ):
+            abort(400)
+
+        # Validate submitted IDs
+        request_id = request.form.get(
+            "request_id", type=int
+        )
+
+        staff_id = request.form.get(
+            "staff_id", type=int
+        )
+
+        if not request_id or not staff_id:
+            abort(400)
+
+        conn.execute("BEGIN IMMEDIATE")
+
+        # Verify staff account
+        staff = conn.execute(
+            """
+            SELECT user_id
+            FROM users
+            WHERE user_id = ?
+            AND role = 'staff'
+            """,
+            (staff_id,)
+        ).fetchone()
+
+        if staff is None:
+            abort(400)
+
+        # Verify support request
+        support = conn.execute(
+            """
+            SELECT request_id, assigned_staff_id
+            FROM support_requests
+            WHERE request_id = ?
+            AND archived_at IS NULL
+            AND status != 'Closed'
+            """,
+            (request_id,)
+        ).fetchone()
+
+        if support is None:
+            abort(404)
+
+        # Update staff assignment
+        conn.execute(
+            """
+            UPDATE support_requests
+            SET assigned_staff_id = ?,
+                last_updated = CURRENT_TIMESTAMP
+            WHERE request_id = ?
+            """,
+            (staff_id, request_id)
+        )
+
+        # Record assignment in audit logs
+        conn.execute(
+            """
+            INSERT INTO audit_logs
+            (user_id, action, request_id)
+            VALUES (?, ?, ?)
+            """,
+            (
+                admin["user_id"],
+                f"Request assigned to staff ID {staff_id}",
+                request_id
+            )
+        )
+
+        conn.commit()
+
+        return redirect(url_for("admin_dashboard"))
+
+    except sqlite3.Error:
+
+        conn.rollback()
+
+        app.logger.exception("Staff assignment failed")
+
+        return "Unable to assign request.", 500
+
+    finally:
+        conn.close()
+
+
 
 
 if __name__ == "__main__":
