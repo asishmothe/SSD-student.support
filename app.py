@@ -1,4 +1,5 @@
-
+from mongo_database import resources_collection
+from pymongo.errors import PyMongoError
 import os
 import re
 import secrets
@@ -19,6 +20,8 @@ from werkzeug.security import (
 )
 
 from database import init_db, get_db_connection
+from encryption import encrypt_data, decrypt_data
+from cryptography.fernet import InvalidToken
 
 
 app = Flask(__name__)
@@ -29,6 +32,19 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(minutes=30)
 app.config["SESSION_REFRESH_EACH_REQUEST"] = False
+
+def decrypt_row(row, field):
+    """Convert an authorised database row to a decrypted display record."""
+    result = dict(row)
+    result[field] = decrypt_data(result[field])
+    return result
+
+
+@app.errorhandler(InvalidToken)
+def encrypted_data_error(error):
+    app.logger.error("Encrypted record could not be decrypted")
+    return "Unable to read protected information.", 500, {"Cache-Control": "no-store"}
+
 
 @app.route("/")
 def home():
@@ -373,6 +389,10 @@ def dashboard():
             (user["student_id"],)
         ).fetchall()
 
+        support_requests = [
+            decrypt_row(row, "description") for row in support_requests
+        ]
+
     finally:
         conn.close()
 
@@ -519,7 +539,7 @@ def support_request():
                     (
                         student["student_id"],
                         category,
-                        description,
+                        encrypt_data(description),
                         "New"
                     )
                 )
@@ -622,6 +642,10 @@ def staff_dashboard():
             (user["user_id"],)
         ).fetchall()
 
+        support_requests = [
+            decrypt_row(row, "description") for row in support_requests
+        ]
+
         if "csrf_token" not in session:
             session["csrf_token"] = secrets.token_hex(32)
 
@@ -693,6 +717,10 @@ def admin_dashboard():
             ORDER BY sr.request_id DESC
             """
         ).fetchall()
+
+        support_requests = [
+            decrypt_row(row, "description") for row in support_requests
+        ]
 
         staff_members = conn.execute(
             """
@@ -860,6 +888,7 @@ def case_details(request_id):
     conn = get_db_connection()
 
     try:
+        conn.execute("BEGIN")
 
         user = conn.execute(
             """
@@ -904,6 +933,8 @@ def case_details(request_id):
         if case is None:
             abort(404)
 
+        case = decrypt_row(case, "description")
+
         # Retrieve internal staff notes
         notes = conn.execute(
             """
@@ -920,6 +951,8 @@ def case_details(request_id):
             """,
             (request_id,)
         ).fetchall()
+
+        notes = [decrypt_row(row, "note") for row in notes]
 
 
         if "csrf_token" not in session:
@@ -1124,7 +1157,7 @@ def add_case_note(request_id):
             (request_id, staff_id, note)
             VALUES (?, ?, ?)
             """,
-            (request_id, user["user_id"], note)
+            (request_id, user["user_id"], encrypt_data(note))
         )
 
         conn.execute(
@@ -1262,7 +1295,57 @@ def archive_request():
     finally:
         conn.close()
 
+# Display general support resources from MongoDB
+@app.route("/support-resources")
+def support_resources():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
 
+    conn = get_db_connection()
+
+    try:
+        user = conn.execute(
+            "SELECT user_id, role FROM users WHERE user_id = ?",
+            (session["user_id"],)
+        ).fetchone()
+
+        if user is None:
+            session.clear()
+            return redirect(url_for("login"))
+
+        if user["role"] != "student":
+            abort(403)
+
+    finally:
+        conn.close()
+
+    try:
+        resources = list(
+            resources_collection.find(
+                {},
+                {
+                    "_id": 0,
+                    "category": 1,
+                    "title": 1,
+                    "description": 1
+                }
+            ).sort("category", 1)
+        )
+
+    except PyMongoError:
+        app.logger.warning("Support resources unavailable")
+        return "Support resources temporarily unavailable.", 503
+
+    response = app.make_response(
+        render_template(
+            "support_resources.html",
+            resources=resources
+        )
+    )
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return response
 
 if __name__ == "__main__":
     init_db()

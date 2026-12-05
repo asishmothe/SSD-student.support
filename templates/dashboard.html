@@ -24,10 +24,15 @@
 
                 <li>
                     <a href="{{ url_for('dashboard') }}">
+                        
                         Dashboard
                     </a>
                 </li>
-
+                <li>
+                    <a href="{{ url_for('support_resources') }}">
+                    Support Resources
+                    </a>
+                </li>
                 <li>
                     <form method="POST"
                           action="{{ url_for('logout') }}">
