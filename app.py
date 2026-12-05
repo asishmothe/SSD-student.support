@@ -1,3 +1,5 @@
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 from mongo_database import resources_collection
 from pymongo.errors import PyMongoError
 import os
@@ -29,10 +31,43 @@ app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+# Enable secure cookies when deployed using HTTPS
+app.config["SESSION_COOKIE_SECURE"] = (
+    os.environ.get("HTTPS_ENABLED", "false").lower() == "true"
+)
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(minutes=30)
 app.config["SESSION_REFRESH_EACH_REQUEST"] = False
+# Validate SQLite integer identifiers
+def valid_database_id(value):
+    return (
+        isinstance(value, int)
+        and 1 <= value <= 9223372036854775807
+    )
+# Protect authentication against brute-force attacks
+limiter = Limiter(
+    key_func=get_remote_address,
+    app=app,
+    default_limits=[],
+    storage_uri="memory://"
+)
+# Apply security headers to all HTTP responses
+@app.after_request
+def add_security_headers(response):
 
+    response.headers["X-Content-Type-Options"] = "nosniff"
+
+    response.headers["X-Frame-Options"] = "DENY"
+
+    response.headers["Referrer-Policy"] = "no-referrer"
+
+    response.headers["Permissions-Policy"] = (
+        "camera=(), microphone=(), geolocation=()"
+    )
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return response
 def decrypt_row(row, field):
     """Convert an authorised database row to a decrypted display record."""
     result = dict(row)
@@ -215,6 +250,7 @@ DUMMY_HASH = generate_password_hash(
 
 
 @app.route("/login", methods=["GET", "POST"])
+@limiter.limit("5 per minute", methods=["POST"])
 def login():
 
     error = None
@@ -801,7 +837,10 @@ def assign_request():
             "staff_id", type=int
         )
 
-        if not request_id or not staff_id:
+        if not valid_database_id(request_id):
+            abort(400)
+
+        if not valid_database_id(staff_id):
             abort(400)
 
         conn.execute("BEGIN IMMEDIATE")
@@ -884,6 +923,9 @@ def case_details(request_id):
 
     if "user_id" not in session:
         return redirect(url_for("login"))
+
+    if not valid_database_id(request_id):
+        abort(400)
 
     conn = get_db_connection()
 
@@ -984,6 +1026,9 @@ def update_case_status(request_id):
 
     if "user_id" not in session:
         return redirect(url_for("login"))
+
+    if not valid_database_id(request_id):
+        abort(400)
 
     conn = get_db_connection()
 
@@ -1105,6 +1150,9 @@ def add_case_note(request_id):
 
     if "user_id" not in session:
         return redirect(url_for("login"))
+
+    if not valid_database_id(request_id):
+        abort(400)
 
     conn = get_db_connection()
 
@@ -1346,7 +1394,41 @@ def support_resources():
     response.headers["Cache-Control"] = "no-store"
 
     return response
+# Handle excessive login attempts
+@app.errorhandler(429)
+def rate_limit_exceeded(error):
+    return (
+        "Too many login attempts. "
+        "Please wait before trying again.",
+        429
+    )
+# Secure application error handling
+
+@app.errorhandler(400)
+def bad_request(error):
+    return "Invalid request. Please check your input.", 400
+
+
+@app.errorhandler(403)
+def forbidden(error):
+    return "Access denied. You do not have permission.", 403
+
+
+@app.errorhandler(404)
+def not_found(error):
+    return "The requested resource was not found.", 404
+
+
+@app.errorhandler(413)
+def request_too_large(error):
+    return "The submitted request is too large.", 413
+
+
+@app.errorhandler(500)
+def internal_server_error(error):
+    return "An unexpected error occurred. Please try again later.", 500
+
 
 if __name__ == "__main__":
     init_db()
-    app.run()
+    app.run(debug=False)
